@@ -40,9 +40,9 @@ func newEditorShimCmd() *cobra.Command {
 			cmd.Printf("installed %s -> %s\n", path, exe)
 			if dir := filepath.Dir(path); !onPath(dir) {
 				if runtime.GOOS == "windows" {
-					cmd.Printf("add %s to your PATH (user environment variables)\n", dir)
+					cmd.PrintErrf("add %s to your PATH (user environment variables)\n", dir)
 				} else {
-					cmd.Printf("add %s to your PATH, for example in your shell profile:\n  export PATH=\"%s:$PATH\"\n", dir, dir)
+					cmd.PrintErrf("add %s to your PATH, for example in your shell profile:\n  export PATH=\"%s:$PATH\"\n", dir, dir)
 				}
 			}
 			return nil

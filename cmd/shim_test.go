@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,12 +41,29 @@ func shimPath(t *testing.T) string {
 
 func TestShimInstallAndUninstall(t *testing.T) {
 	isolateCache(t)
+	install := func() (string, string) {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		root := newRootCmd()
+		root.SetArgs([]string{"editor", "shim", "install"})
+		root.SetOut(&out)
+		root.SetErr(&errOut)
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return out.String(), errOut.String()
+	}
+
 	t.Setenv("PATH", "")
-	out, err := runEditor(t, "", "editor", "shim", "install")
+	out, errOut := install()
 	path := shimPath(t)
-	exe, _ := os.Executable()
-	if err != nil || !strings.Contains(out, "installed "+path) || !strings.Contains(out, "add "+filepath.Dir(path)+" to your PATH") {
-		t.Fatalf("out = %q, err = %v", out, err)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOut := "installed " + path + " -> " + exe + "\n"
+	if out != wantOut || !strings.Contains(errOut, "add "+filepath.Dir(path)+" to your PATH") {
+		t.Fatalf("stdout = %q, stderr = %q", out, errOut)
 	}
 	b, err := os.ReadFile(path)
 	if err != nil || !strings.Contains(string(b), exe) {
@@ -56,8 +74,8 @@ func TestShimInstallAndUninstall(t *testing.T) {
 	}
 
 	t.Setenv("PATH", filepath.Dir(path))
-	if out, err := runEditor(t, "", "editor", "shim", "install"); err != nil || strings.Contains(out, "to your PATH") {
-		t.Errorf("on PATH: out = %q, err = %v", out, err)
+	if out, errOut := install(); out != wantOut || errOut != "" {
+		t.Errorf("on PATH: stdout = %q, stderr = %q", out, errOut)
 	}
 
 	if out, err := runEditor(t, "", "editor", "shim", "uninstall"); err != nil || !strings.Contains(out, "removed "+path) || exists(path) {
